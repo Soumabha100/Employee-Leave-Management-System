@@ -824,3 +824,185 @@ Ensure your server is running on `http://localhost:5001`. Log in as an employee 
 - Log in as Employee B and call `GET /api/attendance` (even passing `?employeeId=<Employee_A_Id>`).
 - **Expected Status**: `200 OK`
 - **Verify**: Employee B receives only their own records (or empty array if not checked in), never Employee A's records.
+
+---
+
+## ⚖️ Leave Review, Approval & Balances – Detailed Documentation (Owner: Sohan)
+
+### 🛡️ Concurrency & Atomic Deduction Architecture
+To guarantee thread safety without requiring multi-document MongoDB transactions (ensuring compatibility with standalone local MongoDB as well as Atlas replica sets), approvals follow a strict two-phase atomic state-machine pattern:
+1. **Atomic Claim**: The leave is conditionally transitioned from `pending` to `approved` using `findOneAndUpdate({ _id, status: 'pending' }, { status: 'approved', reviewedBy, reviewedAt })`. If two reviewers click simultaneously, only one query matches and succeeds; the second receives `409 Conflict ("Leave request is not in pending status")`.
+2. **Atomic Balance Deduction**: `LeaveBalance.findOneAndUpdate({ employee_id, [leaveType]: { $gte: totalDays } }, { $inc: { [leaveType]: -totalDays } })`. Total days are strictly read from the verified leave record, never client input.
+3. **Automated Rollback**: If balance deduction fails (i.e. remaining balance was less than requested days), the leave is atomically reverted back to `status: 'pending'`, clearing `reviewedBy` and `reviewedAt`, and throwing `400 Bad Request ("Insufficient leave balance")`.
+4. **Self-Review Prevention**: Reviewers are forbidden from approving or rejecting their own leave requests (`403 Forbidden`).
+
+---
+
+### Database Seeding (`npm run seed`)
+To populate the database with consistent test accounts:
+```bash
+npm run seed
+```
+- **Idempotent**: Safe to run multiple times without duplicating data or corrupting balances.
+- **Seeded Accounts**:
+  | Role | Name | Email | Password | Initial Balances |
+  | :--- | :--- | :--- | :--- | :--- |
+  | **Admin** | Sohan Admin | `admin@example.com` | `Password123!` | sick: 10, casual: 8, annual: 15 |
+  | **HR** | Sohan HR | `hr@example.com` | `Password123!` | sick: 10, casual: 8, annual: 15 |
+  | **Employee 1** | Souvojit Employee | `employee1@example.com` | `Password123!` | sick: 10, casual: 8, annual: 15 |
+  | **Employee 2** | Soumyajit Employee | `employee2@example.com` | `Password123!` | sick: 10, casual: 8, annual: 15 |
+
+---
+
+### PUT `/api/leaves/:id/approve` — Approve Leave Request
+
+- **Access**: Private (`admin`, `hr` only via `authorize('admin', 'hr')`).
+- **Path Parameter**: `:id` (MongoDB ObjectId of the leave).
+- **Execution Order**:
+  1. Validates ObjectId format (400 if invalid).
+  2. Loads the leave (404 if missing).
+  3. Checks reviewer ownership (403 if reviewer's `req.user.id === leave.employee_id`).
+  4. Atomically claims the leave. If not pending, returns 409.
+  5. Atomically decrements the matching leave balance by `totalDays`.
+  6. If balance was insufficient, rolls back leave to `pending` and returns 400.
+  7. Returns 200 with approved leave and updated balance.
+
+**Success**: `200 OK`
+
+**Sample Response (200):**
+```json
+{
+  "success": true,
+  "message": "Leave approved successfully",
+  "data": {
+    "leave": {
+      "_id": "674...",
+      "employee_id": "673...",
+      "leaveType": "casual",
+      "totalDays": 3,
+      "status": "approved",
+      "reviewedBy": "672...",
+      "reviewedAt": "2026-11-28T...",
+      "rejectionReason": null
+    },
+    "balance": {
+      "employee_id": "673...",
+      "sick": 10,
+      "casual": 5,
+      "annual": 15
+    }
+  }
+}
+```
+
+---
+
+### PUT `/api/leaves/:id/reject` — Reject Leave Request
+
+- **Access**: Private (`admin`, `hr` only).
+- **Path Parameter**: `:id` (MongoDB ObjectId).
+- **Body** (optional):
+  ```json
+  {
+    "rejectionReason": "Peak project delivery week"
+  }
+  ```
+- **Rules**:
+  - `rejectionReason` must be a string up to 300 characters.
+  - Reviewer cannot reject their own leave (403).
+  - Atomically moves leave status from `pending` to `rejected`.
+  - Non-pending leaves return 409 Conflict.
+  - Leave balances are completely unchanged.
+
+**Success**: `200 OK`
+
+---
+
+### GET `/api/leave-balance` — View Leave Balance
+
+- **Access**: Private (Authenticated User).
+- **Query Parameters**:
+  - `employeeId` (optional, Admin / HR only): allows viewing another employee's balance.
+  - Regular employees passing another employee's ID receive `403 Forbidden`.
+
+**Success**: `200 OK`
+
+**Sample Response (200):**
+```json
+{
+  "success": true,
+  "data": {
+    "balance": {
+      "_id": "674...",
+      "employee_id": "673...",
+      "sick": 10,
+      "casual": 8,
+      "annual": 15,
+      "createdAt": "2026-11-28T...",
+      "updatedAt": "2026-11-28T..."
+    }
+  }
+}
+```
+
+---
+
+## 📮 Step-by-Step Postman Testing Guide (Review & Balances)
+
+Import the master collection from `postman/collection.json` and environment from `postman/environment.json`.
+
+### 1. Approve OK (200)
+- **Method**: `PUT`
+- **URL**: `{{baseUrl}}/api/leaves/{{leaveId}}/approve`
+- **Headers**: `Authorization: Bearer {{adminToken}}`
+- **Expected Status**: `200 OK`
+- **Verify**: Response includes `leave.status: "approved"` and `balance.casual` reduced by exactly `leave.totalDays`.
+
+### 2. Approve Again (409)
+- **Method**: `PUT`
+- **URL**: `{{baseUrl}}/api/leaves/{{leaveId}}/approve`
+- **Headers**: `Authorization: Bearer {{adminToken}}`
+- **Expected Status**: `409 Conflict`
+- **Expected Message**: `"Leave request is not in pending status"`
+
+### 3. Reject OK (200)
+- Apply for a new leave using `{{empToken}}`.
+- **Method**: `PUT`
+- **URL**: `{{baseUrl}}/api/leaves/{{newLeaveId}}/reject`
+- **Headers**: `Authorization: Bearer {{hrToken}}`, `Content-Type: application/json`
+- **Body**: `{ "rejectionReason": "Resource constraints" }`
+- **Expected Status**: `200 OK`
+- **Verify**: Status is `"rejected"`, balances remain unchanged.
+
+### 4. Reject Non-Pending Leave (409)
+- Call reject on the same leave again.
+- **Expected Status**: `409 Conflict`
+
+### 5. Approve with Insufficient Balance (400)
+- Request a leave where `totalDays` exceeds available balance.
+- Attempt to approve it with `{{adminToken}}`.
+- **Expected Status**: `400 Bad Request`
+- **Expected Message**: `"Insufficient leave balance"`
+- **Verify**: Leave status reverts to `"pending"`, with `reviewedBy: null`.
+
+### 6. Employee Calling Approve or Reject (403)
+- **Method**: `PUT`
+- **URL**: `{{baseUrl}}/api/leaves/{{leaveId}}/approve`
+- **Headers**: `Authorization: Bearer {{empToken}}`
+- **Expected Status**: `403 Forbidden`
+- **Expected Message**: `"You do not have permission to perform this action"`
+
+### 7. Reviewer Approving Own Leave (403)
+- Login as Admin or HR and apply for a personal leave.
+- Attempt to approve this personal leave using that same reviewer's token.
+- **Expected Status**: `403 Forbidden`
+- **Expected Message**: `"Reviewers cannot approve their own leave requests"`
+
+### 8. Leave Balance Inspection
+- Call `GET {{baseUrl}}/api/leave-balance` with `{{empToken}}` -> returns personal balance.
+- Call `GET {{baseUrl}}/api/leave-balance?employeeId={{emp1Id}}` with `{{hrToken}}` -> 200 OK.
+- Call `GET {{baseUrl}}/api/leave-balance?employeeId={{emp2Id}}` with `{{empToken}}` -> `403 Forbidden`.
+
+### 9. Concurrency Validation
+- Two approve requests sent simultaneously for the same leave document.
+- **Result**: Exactly one receives `200 OK`, one receives `409 Conflict`, and balance is deducted exactly once.

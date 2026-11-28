@@ -204,3 +204,52 @@ This log records all changes, milestones, test verifications, and architectural 
 4. **Testing Suite & Documentation**:
    - Documented 14 comprehensive Postman test cases in `README.md`.
    - Outlined architectural boundaries and known limits (midnight-crossing shifts out of scope; check-out applies to today's record).
+
+---
+
+## [Phase 5] - Leave Review, Approvals, Balances, Seed & Unified Postman Collection
+- **Date**: 2026-11-28
+- **Owner**: Sohan Bera (Member 4)
+- **Branch**: `feat/leave-review`
+- **Status**: Completed & Verified
+
+### Summary of Work:
+1. **Database Seeding (`scripts/seed.js` & `package.json`)**:
+   - Developed idempotent seeding script creating 1 Admin (`admin@example.com`), 1 HR (`hr@example.com`), and 2 Employees (`employee1@example.com`, `employee2@example.com`).
+   - Seeds matching `LeaveBalance` records for all 4 users initialized to standard defaults (`sick: 10`, `casual: 8`, `annual: 15`).
+   - Passwords securely read from environment / constants, never output to logs or terminal.
+   - Configured `"seed": "node scripts/seed.js"` in `package.json`.
+
+2. **Leave Review Controllers (`controllers/leaveReviewController.js`)**:
+   - `approveLeave` (PUT `/api/leaves/:id/approve`):
+     - Protected with `authorize('admin', 'hr')` and `validateObjectId('id')`.
+     - Validates document existence (404) and blocks self-approval (403 if `leave.employee_id === req.user.id`).
+     - Two-phase atomic state-machine:
+       - Phase 1: Atomically claims the leave from `'pending'` to `'approved'` via `findOneAndUpdate`. Concurrent requests receive 409 Conflict.
+       - Phase 2: Atomically deducts `totalDays` from `LeaveBalance` using conditional query `{ [leaveType]: { $gte: totalDays } }`.
+       - Rollback: If balance deduction fails, atomically reverts leave back to `'pending'` (clearing `reviewedBy` and `reviewedAt`) and returns 400 Bad Request.
+       - Thread-safety: Concurrency verified through simultaneous requests; exactly one request succeeds (200), one conflicts (409), and balance is deducted exactly once.
+   - `rejectLeave` (PUT `/api/leaves/:id/reject`):
+     - Blocks self-rejection (403) and validates optional `rejectionReason` (up to 300 chars).
+     - Atomically transitions status from `'pending'` to `'rejected'`. Non-pending leaves return 409 Conflict.
+     - Leaves balance completely untouched.
+
+3. **Leave Balance Controller (`controllers/leaveBalanceController.js`)**:
+   - `getLeaveBalance` (GET `/api/leave-balance`):
+     - Returns personal leave balance for the authenticated employee.
+     - Allows Admin and HR to inspect balances via `?employeeId=<ObjectId>`. Regular employees attempting to inspect other IDs receive 403 Forbidden.
+
+4. **Routing Architecture (`routes/leaveReviewRoutes.js`, `routes/leaveBalanceRoutes.js`)**:
+   - Enforced `protect` and `authorize('admin', 'hr')` on all review actions.
+   - Attached `validateObjectId('id')` on all ID-parameterized review routes.
+
+5. **Master Postman Suite & Testing Artifacts**:
+   - Built `postman/environment.json` pre-configured with `baseUrl`, `adminToken`, `hrToken`, `empToken`, `emp2Token`, and `leaveId`.
+   - Built master `postman/collection.json` organizing all team endpoints into 5 ordered folders:
+     1. `1. Auth` (includes test scripts saving JWT tokens to environment)
+     2. `2. Profile`
+     3. `3. Attendance`
+     4. `4. Leaves`
+     5. `5. Review`
+   - Created `docs/screenshots/.gitkeep` for checklist test proof.
+   - Integrated full testing verification across all 10 approval/rejection/balance edge cases and race-condition checks.

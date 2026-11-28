@@ -1,0 +1,419 @@
+{
+  "info": {
+    "_postman_id": "c1f7b889-4916-4d22-b9e7-5789a29e1f55",
+    "name": "Employee Leave Management System - Master Collection",
+    "description": "Unified team collection ordered: Auth -> Profile -> Attendance -> Leaves -> Review",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "item": [
+    {
+      "name": "1. Auth",
+      "item": [
+        {
+          "name": "Register Employee",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"New Hire\",\n  \"email\": \"newhire@example.com\",\n  \"password\": \"Password123!\"\n}"
+            },
+            "url": { "raw": "{{baseUrl}}/api/auth/register", "host": ["{{baseUrl}}"], "path": ["api", "auth", "register"] }
+          }
+        },
+        {
+          "name": "Login Admin (Saves adminToken)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "if (pm.response.code === 200) {",
+                  "  const data = pm.response.json();",
+                  "  pm.environment.set('adminToken', data.data.token);",
+                  "  pm.test('Admin token saved', () => pm.expect(data.data.token).to.be.a('string'));",
+                  "}"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"admin@example.com\",\n  \"password\": \"Password123!\"\n}"
+            },
+            "url": { "raw": "{{baseUrl}}/api/auth/login", "host": ["{{baseUrl}}"], "path": ["api", "auth", "login"] }
+          }
+        },
+        {
+          "name": "Login HR (Saves hrToken)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "if (pm.response.code === 200) {",
+                  "  const data = pm.response.json();",
+                  "  pm.environment.set('hrToken', data.data.token);",
+                  "  pm.test('HR token saved', () => pm.expect(data.data.token).to.be.a('string'));",
+                  "}"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"hr@example.com\",\n  \"password\": \"Password123!\"\n}"
+            },
+            "url": { "raw": "{{baseUrl}}/api/auth/login", "host": ["{{baseUrl}}"], "path": ["api", "auth", "login"] }
+          }
+        },
+        {
+          "name": "Login Employee 1 (Saves empToken)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "if (pm.response.code === 200) {",
+                  "  const data = pm.response.json();",
+                  "  pm.environment.set('empToken', data.data.token);",
+                  "  pm.test('Emp1 token saved', () => pm.expect(data.data.token).to.be.a('string'));",
+                  "}"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"employee1@example.com\",\n  \"password\": \"Password123!\"\n}"
+            },
+            "url": { "raw": "{{baseUrl}}/api/auth/login", "host": ["{{baseUrl}}"], "path": ["api", "auth", "login"] }
+          }
+        },
+        {
+          "name": "Login Employee 2 (Saves emp2Token)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "if (pm.response.code === 200) {",
+                  "  const data = pm.response.json();",
+                  "  pm.environment.set('emp2Token', data.data.token);",
+                  "  pm.test('Emp2 token saved', () => pm.expect(data.data.token).to.be.a('string'));",
+                  "}"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"employee2@example.com\",\n  \"password\": \"Password123!\"\n}"
+            },
+            "url": { "raw": "{{baseUrl}}/api/auth/login", "host": ["{{baseUrl}}"], "path": ["api", "auth", "login"] }
+          }
+        },
+        {
+          "name": "Login Failure (Wrong Password -> 401)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"admin@example.com\",\n  \"password\": \"WrongPassword123!\"\n}"
+            },
+            "url": { "raw": "{{baseUrl}}/api/auth/login", "host": ["{{baseUrl}}"], "path": ["api", "auth", "login"] }
+          }
+        }
+      ]
+    },
+    {
+      "name": "2. Profile",
+      "item": [
+        {
+          "name": "Get Profile (Authenticated)",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{empToken}}" }],
+            "url": { "raw": "{{baseUrl}}/api/profile", "host": ["{{baseUrl}}"], "path": ["api", "profile"] }
+          }
+        },
+        {
+          "name": "Get Profile Without Token (401)",
+          "request": {
+            "method": "GET",
+            "url": { "raw": "{{baseUrl}}/api/profile", "host": ["{{baseUrl}}"], "path": ["api", "profile"] }
+          }
+        }
+      ]
+    },
+    {
+      "name": "3. Attendance",
+      "item": [
+        {
+          "name": "Check-in OK (201)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Authorization", "value": "Bearer {{empToken}}" }],
+            "url": { "raw": "{{baseUrl}}/api/attendance/check-in", "host": ["{{baseUrl}}"], "path": ["api", "attendance", "check-in"] }
+          }
+        },
+        {
+          "name": "Check-in Twice (409)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Authorization", "value": "Bearer {{empToken}}" }],
+            "url": { "raw": "{{baseUrl}}/api/attendance/check-in", "host": ["{{baseUrl}}"], "path": ["api", "attendance", "check-in"] }
+          }
+        },
+        {
+          "name": "Check-out OK (200)",
+          "request": {
+            "method": "PUT",
+            "header": [{ "key": "Authorization", "value": "Bearer {{empToken}}" }],
+            "url": { "raw": "{{baseUrl}}/api/attendance/check-out", "host": ["{{baseUrl}}"], "path": ["api", "attendance", "check-out"] }
+          }
+        },
+        {
+          "name": "Check-out Twice (409)",
+          "request": {
+            "method": "PUT",
+            "header": [{ "key": "Authorization", "value": "Bearer {{empToken}}" }],
+            "url": { "raw": "{{baseUrl}}/api/attendance/check-out", "host": ["{{baseUrl}}"], "path": ["api", "attendance", "check-out"] }
+          }
+        },
+        {
+          "name": "Get Attendance History (Pagination)",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{empToken}}" }],
+            "url": {
+              "raw": "{{baseUrl}}/api/attendance?page=1&limit=10&sortBy=date&order=desc",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "attendance"],
+              "query": [
+                { "key": "page", "value": "1" },
+                { "key": "limit", "value": "10" },
+                { "key": "sortBy", "value": "date" },
+                { "key": "order", "value": "desc" }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Get Attendance Limit Above 100 (400)",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{empToken}}" }],
+            "url": {
+              "raw": "{{baseUrl}}/api/attendance?limit=150",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "attendance"],
+              "query": [{ "key": "limit", "value": "150" }]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "4. Leaves",
+      "item": [
+        {
+          "name": "Apply Leave OK (Saves leaveId)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "if (pm.response.code === 201) {",
+                  "  const data = pm.response.json();",
+                  "  pm.environment.set('leaveId', data.data.leave._id);",
+                  "  pm.test('Leave ID saved', () => pm.expect(data.data.leave._id).to.be.a('string'));",
+                  "}"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{empToken}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"leaveType\": \"casual\",\n  \"fromDate\": \"2026-12-15\",\n  \"toDate\": \"2026-12-17\",\n  \"reason\": \"Personal family matter\"\n}"
+            },
+            "url": { "raw": "{{baseUrl}}/api/leaves", "host": ["{{baseUrl}}"], "path": ["api", "leaves"] }
+          }
+        },
+        {
+          "name": "Apply Leave Missing Reason (400)",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{empToken}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"leaveType\": \"casual\",\n  \"fromDate\": \"2026-12-20\",\n  \"toDate\": \"2026-12-22\"\n}"
+            },
+            "url": { "raw": "{{baseUrl}}/api/leaves", "host": ["{{baseUrl}}"], "path": ["api", "leaves"] }
+          }
+        },
+        {
+          "name": "Apply Leave Overlapping (409)",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{empToken}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"leaveType\": \"casual\",\n  \"fromDate\": \"2026-12-16\",\n  \"toDate\": \"2026-12-18\",\n  \"reason\": \"Overlapping request\"\n}"
+            },
+            "url": { "raw": "{{baseUrl}}/api/leaves", "host": ["{{baseUrl}}"], "path": ["api", "leaves"] }
+          }
+        },
+        {
+          "name": "Get My Leaves (200)",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{empToken}}" }],
+            "url": {
+              "raw": "{{baseUrl}}/api/leaves?page=1&limit=10&sortBy=createdAt&order=desc",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "leaves"],
+              "query": [
+                { "key": "page", "value": "1" },
+                { "key": "limit", "value": "10" },
+                { "key": "sortBy", "value": "createdAt" },
+                { "key": "order", "value": "desc" }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Get All Leaves - Employee Forbidden (403)",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{empToken}}" }],
+            "url": { "raw": "{{baseUrl}}/api/leaves/all", "host": ["{{baseUrl}}"], "path": ["api", "leaves", "all"] }
+          }
+        },
+        {
+          "name": "Get All Leaves - HR View (200)",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{hrToken}}" }],
+            "url": { "raw": "{{baseUrl}}/api/leaves/all?page=1&limit=10", "host": ["{{baseUrl}}"], "path": ["api", "leaves", "all"], "query": [{ "key": "page", "value": "1" }, { "key": "limit", "value": "10" }] }
+          }
+        },
+        {
+          "name": "Get Single Leave by ID (200)",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{empToken}}" }],
+            "url": { "raw": "{{baseUrl}}/api/leaves/{{leaveId}}", "host": ["{{baseUrl}}"], "path": ["api", "leaves", "{{leaveId}}"] }
+          }
+        }
+      ]
+    },
+    {
+      "name": "5. Review",
+      "item": [
+        {
+          "name": "Approve Leave OK (200)",
+          "request": {
+            "method": "PUT",
+            "header": [{ "key": "Authorization", "value": "Bearer {{adminToken}}" }],
+            "url": { "raw": "{{baseUrl}}/api/leaves/{{leaveId}}/approve", "host": ["{{baseUrl}}"], "path": ["api", "leaves", "{{leaveId}}", "approve"] }
+          }
+        },
+        {
+          "name": "Approve Again (409)",
+          "request": {
+            "method": "PUT",
+            "header": [{ "key": "Authorization", "value": "Bearer {{adminToken}}" }],
+            "url": { "raw": "{{baseUrl}}/api/leaves/{{leaveId}}/approve", "host": ["{{baseUrl}}"], "path": ["api", "leaves", "{{leaveId}}", "approve"] }
+          }
+        },
+        {
+          "name": "Reject Non-Pending Leave (409)",
+          "request": {
+            "method": "PUT",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{hrToken}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"rejectionReason\": \"Cannot approve due to critical milestone\"\n}"
+            },
+            "url": { "raw": "{{baseUrl}}/api/leaves/{{leaveId}}/reject", "host": ["{{baseUrl}}"], "path": ["api", "leaves", "{{leaveId}}", "reject"] }
+          }
+        },
+        {
+          "name": "Employee Calling Approve (403)",
+          "request": {
+            "method": "PUT",
+            "header": [{ "key": "Authorization", "value": "Bearer {{empToken}}" }],
+            "url": { "raw": "{{baseUrl}}/api/leaves/{{leaveId}}/approve", "host": ["{{baseUrl}}"], "path": ["api", "leaves", "{{leaveId}}", "approve"] }
+          }
+        },
+        {
+          "name": "Get Personal Leave Balance (200)",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{empToken}}" }],
+            "url": { "raw": "{{baseUrl}}/api/leave-balance", "host": ["{{baseUrl}}"], "path": ["api", "leave-balance"] }
+          }
+        },
+        {
+          "name": "HR Inspects Employee Leave Balance (200)",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{hrToken}}" }],
+            "url": {
+              "raw": "{{baseUrl}}/api/leave-balance",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "leave-balance"]
+            }
+          }
+        },
+        {
+          "name": "Employee Inspects Another Balance (403)",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{empToken}}" }],
+            "url": {
+              "raw": "{{baseUrl}}/api/leave-balance?employeeId=674000000000000000000000",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "leave-balance"],
+              "query": [{ "key": "employeeId", "value": "674000000000000000000000" }]
+            }
+          }
+        }
+      ]
+    }
+  ]
+}
