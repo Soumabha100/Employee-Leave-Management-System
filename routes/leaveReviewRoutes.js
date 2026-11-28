@@ -1,15 +1,20 @@
 const express = require('express');
 const router = express.Router();
 const leaveReviewController = require('../controllers/leaveReviewController');
+const { protect } = require('../middleware/auth');
+const { authorize } = require('../middleware/role');
+const { validateObjectId } = require('../utils/validators');
 
 // ============================================================
 // OWNER: Sohan
 // ROUTER: Leave Reviews & Approvals (/api/leaves)
 // ============================================================
 
-// NOTE: GET /all has been moved to leaveRoutes.js (Souvojit's controller)
-// to ensure /all is defined before /:id and to consolidate leave query logic.
-router.put('/:id/approve', leaveReviewController.approveLeave);
-router.put('/:id/reject', leaveReviewController.rejectLeave);
+// Protect all review endpoints & restrict to Admin and HR
+router.use(protect);
+router.use(authorize('admin', 'hr'));
+
+router.put('/:id/approve', validateObjectId('id'), leaveReviewController.approveLeave);
+router.put('/:id/reject', validateObjectId('id'), leaveReviewController.rejectLeave);
 
 module.exports = router;
